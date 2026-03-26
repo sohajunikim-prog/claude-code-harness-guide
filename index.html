@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code 하네스 엔지니어링 가이드</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0a0a0f;
+    color: #e1e4e8;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  /* Slide container */
+  .slides { position: relative; width: 100%; height: 100vh; }
+  .slide {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 60px 80px;
+    opacity: 0; transform: translateX(40px);
+    transition: opacity 0.4s, transform 0.4s;
+    pointer-events: none;
+  }
+  .slide.active {
+    opacity: 1; transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  /* Typography */
+  h1 { font-size: 48px; font-weight: 700; line-height: 1.2; margin-bottom: 16px; }
+  h2 { font-size: 36px; font-weight: 700; line-height: 1.3; margin-bottom: 24px; }
+  h3 { font-size: 24px; font-weight: 600; margin-bottom: 16px; color: #8b949e; }
+  p, li { font-size: 20px; line-height: 1.7; color: #c9d1d9; }
+  .big { font-size: 28px; }
+  .small { font-size: 16px; color: #8b949e; }
+  .accent { color: #58a6ff; }
+  .accent2 { color: #bc8cff; }
+  .accent3 { color: #7ee787; }
+  .accent4 { color: #f0b050; }
+  .warn { color: #f85149; }
+
+  /* Content layouts */
+  .content { max-width: 1100px; width: 100%; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; width: 100%; max-width: 1100px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; width: 100%; max-width: 1100px; }
+
+  /* Cards */
+  .card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+    padding: 24px; text-align: left;
+  }
+  .card h4 { font-size: 18px; margin-bottom: 10px; }
+  .card p, .card li { font-size: 16px; line-height: 1.6; }
+  .card ul { padding-left: 20px; }
+  .card.highlight { border-color: #58a6ff; background: #0d1b2a; }
+  .card.highlight2 { border-color: #bc8cff; background: #1a1530; }
+  .card.highlight3 { border-color: #7ee787; background: #0d1f12; }
+  .card.highlight4 { border-color: #f0b050; background: #1a1714; }
+  .card.warn-card { border-color: #f85149; background: #1f1215; }
+
+  /* Code block */
+  .code {
+    background: #0d1117; border: 1px solid #21262d; border-radius: 8px;
+    padding: 16px 20px; font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 15px; line-height: 1.6; color: #c9d1d9;
+    overflow-x: auto; text-align: left; width: 100%;
+  }
+  .code .comment { color: #8b949e; }
+  .code .key { color: #ff7b72; }
+  .code .str { color: #a5d6ff; }
+  .code .kw { color: #ff7b72; }
+
+  /* Tag pills */
+  .tag {
+    display: inline-block; padding: 4px 12px; border-radius: 16px;
+    font-size: 14px; margin: 3px; font-weight: 500;
+  }
+  .tag-blue { background: #1f3a5f; color: #58a6ff; }
+  .tag-purple { background: #2a1f3f; color: #bc8cff; }
+  .tag-green { background: #1f3f2a; color: #7ee787; }
+  .tag-orange { background: #3f2a1f; color: #f0b050; }
+  .tag-red { background: #3f1f1f; color: #f85149; }
+
+  /* Flow arrow */
+  .flow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; margin: 16px 0; }
+  .flow-box {
+    background: #21262d; border: 1px solid #30363d; border-radius: 10px;
+    padding: 12px 20px; font-size: 16px; text-align: center;
+  }
+  .flow-arrow { color: #484f58; font-size: 24px; }
+
+  /* Score bar */
+  .score-bar { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+  .score-label { width: 120px; font-size: 15px; text-align: right; color: #8b949e; }
+  .score-track { flex: 1; height: 28px; background: #21262d; border-radius: 14px; overflow: hidden; position: relative; }
+  .score-fill { height: 100%; border-radius: 14px; display: flex; align-items: center; justify-content: flex-end; padding-right: 10px; font-size: 13px; font-weight: 600; }
+
+  /* Before/After */
+  .ba-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #21262d; }
+  .ba-label { width: 140px; font-size: 15px; color: #8b949e; flex-shrink: 0; }
+  .ba-before { flex: 1; font-size: 15px; color: #f85149; text-decoration: line-through; opacity: 0.7; }
+  .ba-after { flex: 1; font-size: 15px; color: #7ee787; }
+
+  /* Number highlight */
+  .num { font-size: 64px; font-weight: 800; line-height: 1; }
+  .num-small { font-size: 40px; font-weight: 700; }
+
+  /* Tip box */
+  .tip {
+    background: #0d1b2a; border-left: 4px solid #58a6ff; border-radius: 0 8px 8px 0;
+    padding: 16px 20px; margin: 10px 0; text-align: left;
+  }
+  .tip .tip-label { font-size: 13px; color: #58a6ff; font-weight: 600; margin-bottom: 4px; }
+
+  /* Navigation */
+  .nav {
+    position: fixed; bottom: 24px; right: 32px;
+    display: flex; gap: 8px; z-index: 100;
+  }
+  .nav button {
+    background: #21262d; border: 1px solid #30363d; color: #8b949e;
+    padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    transition: background 0.2s;
+  }
+  .nav button:hover { background: #30363d; color: #fff; }
+
+  .progress {
+    position: fixed; bottom: 0; left: 0; height: 3px;
+    background: linear-gradient(90deg, #58a6ff, #bc8cff);
+    transition: width 0.3s; z-index: 100;
+  }
+
+  .page-num {
+    position: fixed; bottom: 28px; left: 32px;
+    font-size: 14px; color: #484f58; z-index: 100;
+  }
+
+  /* Title slide special */
+  .title-slide { text-align: center; }
+  .title-slide h1 { font-size: 56px; background: linear-gradient(135deg, #58a6ff, #bc8cff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .title-slide .sub { font-size: 24px; color: #8b949e; margin-top: 12px; }
+
+  /* Emoji icon */
+  .icon { font-size: 40px; margin-bottom: 12px; display: block; }
+
+  /* Step number */
+  .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: #58a6ff; color: #0a0a0f; font-weight: 700; font-size: 18px;
+    margin-right: 10px; flex-shrink: 0;
+  }
+
+  /* Checklist */
+  .check-item { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 18px; }
+  .check-item::before { content: ""; display: none; }
+</style>
+</head>
+<body>
+
+<div class="slides">
+
+<!-- ==================== SLIDE 1: TITLE ==================== -->
+<div class="slide active" id="s0">
+  <div class="title-slide">
+    <p style="font-size:16px;color:#484f58;margin-bottom:20px">Claude Code Advanced Guide</p>
+    <h1>하네스 엔지니어링</h1>
+    <h1 style="font-size:42px">초보자를 위한 완벽 가이드</h1>
+    <p class="sub" style="margin-top:24px">Claude Code를 10배 더 똑똑하게 쓰는 법</p>
+    <div style="margin-top:40px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <span class="tag tag-blue">CLAUDE.md</span>
+      <span class="tag tag-purple">Agents</span>
+      <span class="tag tag-green">Skills</span>
+      <span class="tag tag-orange">Hooks</span>
+      <span class="tag tag-red">Rules</span>
+      <span class="tag tag-blue">Memory</span>
+    </div>
+    <p style="font-size:14px;color:#484f58;margin-top:40px">트립스토어 마케팅팀 실제 사례 기반 | 2026.03</p>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 2: WHAT IS ==================== -->
+<div class="slide" id="s1">
+  <div class="content" style="text-align:center">
+    <h2>하네스 엔지니어링이 뭐야?</h2>
+    <p class="big" style="margin-bottom:30px">Claude Code에게 <span class="accent">맥락</span>, <span class="accent2">규칙</span>, <span class="accent3">도구</span>를 미리 장착시키는 것</p>
+
+    <div class="two-col" style="margin-top:20px">
+      <div class="card warn-card" style="text-align:center">
+        <span class="icon">&#128683;</span>
+        <h4 style="color:#f85149">하네스 없이 쓸 때</h4>
+        <p style="margin-top:8px">"우리 BQ 테이블은 이거고, API는 저거고, 이 규칙 지켜줘, 아 그리고 이것도..."</p>
+        <p style="margin-top:12px;color:#f85149;font-weight:600">매번 똑같은 설명 반복</p>
+      </div>
+      <div class="card highlight3" style="text-align:center">
+        <span class="icon">&#9989;</span>
+        <h4 style="color:#7ee787">하네스 장착 후</h4>
+        <p style="margin-top:8px">"CAC 리포트 실행해줘"</p>
+        <p style="margin-top:12px;color:#7ee787;font-weight:600">한마디면 끝. 나머지는 Claude가 알아서.</p>
+      </div>
+    </div>
+
+    <div class="tip" style="max-width:800px;margin:30px auto 0">
+      <div class="tip-label">비유</div>
+      <p>신입사원에게 업무 매뉴얼을 주느냐, 매번 구두로 알려주느냐의 차이</p>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 3: 8 BUILDING BLOCKS ==================== -->
+<div class="slide" id="s2">
+  <div class="content" style="text-align:center">
+    <h2>8가지 구성 요소</h2>
+    <p style="margin-bottom:30px;color:#8b949e">난이도순 정렬. 위에서부터 시작하면 됩니다.</p>
+
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:1000px;margin:0 auto">
+      <div class="card highlight" style="text-align:center;padding:16px">
+        <div style="font-size:28px;margin-bottom:6px">&#128221;</div>
+        <h4 style="font-size:15px;color:#58a6ff">CLAUDE.md</h4>
+        <p style="font-size:13px">프로젝트 매뉴얼</p>
+        <span class="tag tag-green" style="font-size:11px;margin-top:6px">초급</span>
+      </div>
+      <div class="card highlight" style="text-align:center;padding:16px">
+        <div style="font-size:28px;margin-bottom:6px">&#128293;</div>
+        <h4 style="font-size:15px;color:#58a6ff">Memory</h4>
+        <p style="font-size:13px">장기 기억</p>
+        <span class="tag tag-green" style="font-size:11px;margin-top:6px">초급</span>
+      </div>
+      <div class="card highlight" style="text-align:center;padding:16px">
+        <div style="font-size:28px;margin-bottom:6px">&#128274;</div>
+        <h4 style="font-size:15px;color:#58a6ff">Settings</h4>
+        <p style="font-size:13px">권한 관리</p>
+        <span class="tag tag-green" style="font-size:11px;margin-top:6px">초급</span>
+      </div>
+      <div class="card highlight2" style="text-align:center;padding:16px">
+        <div style="font-size:28px;margin-bottom:6px">&#128640;</div>
+        <h4 style="font-size:15px;color:#bc8cff">Skills</h4>
+        <p style="font-size:13px">반복 작업 자동화</p>
+        <span class="tag tag-orange" style="font-size:11px;margin-top:6px">중급</span>
+      </div>
+      <div class="card highlight2" style="text-align:center;padding:16px">
+        <div style="font-size:28px;margin-bottom:6px">&#129302;</div>
+        <h4 style="font-size:15px;color:#bc8cff">Agents</h4>
+        <p style="font-size:13px">전문가 분신</p>
+        <span class="tag tag-orange" style="font-size:11px;margin-top:6px">중급</span>
+      </div>
+      <div class="card highlight2" style="text-align:center;padding:16px">
+        <div style="font-size:28px;margin-bottom:6px">&#128279;</div>
+        <h4 style="font-size:15px;color:#bc8cff">MCP</h4>
+        <p style="font-size:13px">외부 서비스 연결</p>
+        <span class="tag tag-orange" style="font-size:11px;margin-top:6px">중급</span>
+      </div>
+      <div class="card highlight4" style="text-align:center;padding:16px">
+        <div style="font-size:28px;margin-bottom:6px">&#128737;</div>
+        <h4 style="font-size:15px;color:#f0b050">Hooks</h4>
+        <p style="font-size:13px">자동 감시</p>
+        <span class="tag tag-red" style="font-size:11px;margin-top:6px">고급</span>
+      </div>
+      <div class="card highlight4" style="text-align:center;padding:16px">
+        <div style="font-size:28px;margin-bottom:6px">&#128209;</div>
+        <h4 style="font-size:15px;color:#f0b050">Rules</h4>
+        <p style="font-size:13px">조건부 규칙</p>
+        <span class="tag tag-red" style="font-size:11px;margin-top:6px">고급</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 4: CLAUDE.md ==================== -->
+<div class="slide" id="s3">
+  <div class="content">
+    <h3>1단계 - 초급</h3>
+    <h2>&#128221; CLAUDE.md &mdash; "프로젝트 매뉴얼"</h2>
+
+    <div class="two-col">
+      <div>
+        <p style="margin-bottom:16px">프로젝트 루트에 놓으면 <strong>매 대화 시작 시 자동으로 읽힘</strong></p>
+        <p style="margin-bottom:20px">Claude에게 "너는 이 프로젝트에서 이렇게 일해"라고 알려주는 문서</p>
+
+        <div style="margin-bottom:16px">
+          <p class="accent" style="font-weight:600;margin-bottom:6px">필수 포함 항목:</p>
+          <div class="check-item"><span class="accent3">1.</span> 프로젝트가 뭔지 한 줄 소개</div>
+          <div class="check-item"><span class="accent3">2.</span> 폴더 구조</div>
+          <div class="check-item"><span class="accent3">3.</span> 자주 쓰는 명령어</div>
+          <div class="check-item"><span class="accent3">4.</span> 절대 지켜야 할 규칙</div>
+        </div>
+
+        <div class="tip">
+          <div class="tip-label">BEST PRACTICE</div>
+          <p style="font-size:15px"><strong>200줄 이하</strong>로 유지. 길면 Claude가 중요한 걸 놓침.<br>상세 내용은 Memory나 Rules로 분리.</p>
+        </div>
+      </div>
+
+      <div class="code" style="font-size:14px">
+        <span class="comment"># CLAUDE.md</span><br><br>
+        <span class="comment">## 개요</span><br>
+        트립스토어 마케팅팀 자동화 폴더.<br>
+        분석: BigQuery, Amplitude, Tableau.<br><br>
+        <span class="comment">## 폴더 구조</span><br>
+        | 폴더 | 내용 |<br>
+        | 1_퍼포먼스/ | 광고, CRM |<br>
+        | 3_데이터/ | 스크립트, SQL |<br><br>
+        <span class="comment">## 데이터 조회</span><br>
+        bq query --use_legacy_sql=false<br><br>
+        <span class="comment">## 테스트</span><br>
+        cd 3_데이터/daily && python3 -m pytest<br><br>
+        <span class="comment">## 작업 규칙</span><br>
+        - 수정 시 로컬 + GA 레포 동시 업데이트<br>
+        - shared/ 공용 모듈 재사용<br>
+        <span style="color:#484f58">...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 5: MEMORY ==================== -->
+<div class="slide" id="s4">
+  <div class="content">
+    <h3>1단계 - 초급</h3>
+    <h2>&#128293; Memory &mdash; "대화가 끝나도 기억하는 뇌"</h2>
+
+    <div class="two-col">
+      <div>
+        <p style="margin-bottom:16px">CLAUDE.md = 프로젝트 매뉴얼 (바뀌지 않는 것)<br>
+        Memory = <strong>일하면서 배운 것</strong> (계속 쌓이는 것)</p>
+
+        <div style="margin:20px 0">
+          <p class="accent" style="font-weight:600;margin-bottom:8px">4가지 타입:</p>
+          <div class="card" style="padding:12px;margin-bottom:6px">
+            <span class="tag tag-blue" style="font-size:12px">user</span>
+            <span style="font-size:15px;margin-left:8px">"이 사람은 시니어 마케터야" &mdash; 사용자 프로필</span>
+          </div>
+          <div class="card" style="padding:12px;margin-bottom:6px">
+            <span class="tag tag-red" style="font-size:12px">feedback</span>
+            <span style="font-size:15px;margin-left:8px">"BQ CAC만 써" &mdash; 교정된 행동 규칙</span>
+          </div>
+          <div class="card" style="padding:12px;margin-bottom:6px">
+            <span class="tag tag-purple" style="font-size:12px">project</span>
+            <span style="font-size:15px;margin-left:8px">"3/5부터 merge 동결" &mdash; 진행 중인 이슈</span>
+          </div>
+          <div class="card" style="padding:12px;margin-bottom:6px">
+            <span class="tag tag-green" style="font-size:12px">reference</span>
+            <span style="font-size:15px;margin-left:8px">"버그는 Linear INGEST 프로젝트" &mdash; 외부 시스템 포인터</span>
+          </div>
+        </div>
+
+        <div class="tip">
+          <div class="tip-label">REAL EXAMPLE</div>
+          <p style="font-size:15px">트립스토어: <strong>35개 메모리 파일</strong>로 자동화 스케줄, API 설정, 피드백 규칙 14개 등 전부 기억</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="code" style="font-size:14px;margin-bottom:16px">
+          <span class="comment"># memory/feedback_rules.md</span><br>
+          ---<br>
+          <span class="key">name</span>: 피드백 규칙 모음<br>
+          <span class="key">type</span>: feedback<br>
+          ---<br><br>
+          <span class="comment">## BQ CAC 기준</span><br>
+          매체 자체 전환 수치 사용 금지.<br>
+          Meta 자체 1,033건 vs BQ 52건 (20배 차이)<br>
+          <strong>항상 BQ 기여모델 기준.</strong><br><br>
+          <span class="comment">## 임의 수치 금지</span><br>
+          데이터 없으면 "확인 필요"로 표기.<br>
+          근거 없는 숫자 만들지 말 것.
+        </div>
+        <p class="small" style="text-align:center">한번 교정하면 다음 대화에서도 같은 실수 안 함</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 6: SETTINGS ==================== -->
+<div class="slide" id="s5">
+  <div class="content">
+    <h3>1단계 - 초급</h3>
+    <h2>&#128274; Settings &mdash; "허락과 금지"</h2>
+
+    <div class="two-col">
+      <div>
+        <p style="margin-bottom:20px">Claude가 어떤 도구를 쓸 수 있고, 못 쓰는지 정하는 설정</p>
+
+        <div class="card highlight3" style="margin-bottom:12px">
+          <h4 style="color:#7ee787">allow &mdash; 이건 물어보지 말고 해</h4>
+          <p style="font-size:15px;margin-top:6px">
+            <code style="background:#0d1117;padding:2px 6px;border-radius:4px">Bash(python3:*)</code> Python 실행 OK<br>
+            <code style="background:#0d1117;padding:2px 6px;border-radius:4px">Bash(bq query:*)</code> BigQuery 실행 OK<br>
+            <code style="background:#0d1117;padding:2px 6px;border-radius:4px">mcp__gsheet__read_cells</code> 시트 읽기 OK
+          </p>
+        </div>
+
+        <div class="card warn-card">
+          <h4 style="color:#f85149">deny &mdash; 이건 절대 하지 마</h4>
+          <p style="font-size:15px;margin-top:6px">
+            <code style="background:#0d1117;padding:2px 6px;border-radius:4px">Bash(rm -rf / *)</code> 시스템 삭제 차단<br>
+            <code style="background:#0d1117;padding:2px 6px;border-radius:4px">Write(*.env)</code> 환경변수 파일 쓰기 차단<br>
+            <code style="background:#0d1117;padding:2px 6px;border-radius:4px">Edit(*credentials*)</code> 인증 파일 수정 차단
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <p class="accent" style="font-weight:600;margin-bottom:12px">파일 2개로 분리하면 좋음:</p>
+        <div class="card" style="margin-bottom:12px">
+          <h4>.claude/settings.json</h4>
+          <p style="font-size:15px">팀 공유용. Git에 커밋됨.<br>deny 규칙, 공통 hooks</p>
+        </div>
+        <div class="card">
+          <h4>.claude/settings.local.json</h4>
+          <p style="font-size:15px">개인용. Git에 안 올라감.<br>내 allow 목록, MCP 설정</p>
+        </div>
+
+        <div class="tip" style="margin-top:16px">
+          <div class="tip-label">KEY RULE</div>
+          <p style="font-size:15px"><strong>deny는 allow보다 항상 우선.</strong><br>allow에 Bash 전체를 열어도, deny에 rm -rf가 있으면 차단됨.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 7: SKILLS ==================== -->
+<div class="slide" id="s6">
+  <div class="content">
+    <h3>2단계 - 중급</h3>
+    <h2>&#128640; Skills &mdash; "슬래시 명령어"</h2>
+
+    <div class="two-col">
+      <div>
+        <p style="margin-bottom:16px"><code style="background:#161b22;padding:4px 10px;border-radius:6px;font-size:20px;color:#bc8cff">/명령어</code> 로 복잡한 작업을 한방에 실행</p>
+
+        <div style="margin:16px 0">
+          <div class="card" style="padding:12px;margin-bottom:8px;border-left:3px solid #bc8cff">
+            <span style="color:#bc8cff;font-weight:600">/run sync</span>
+            <span style="color:#8b949e;margin-left:8px">BQ/시트 동기화 실행</span>
+          </div>
+          <div class="card" style="padding:12px;margin-bottom:8px;border-left:3px solid #bc8cff">
+            <span style="color:#bc8cff;font-weight:600">/pipeline morning</span>
+            <span style="color:#8b949e;margin-left:8px">sync &rarr; blog &rarr; briefing &rarr; cac 체인</span>
+          </div>
+          <div class="card" style="padding:12px;margin-bottom:8px;border-left:3px solid #bc8cff">
+            <span style="color:#bc8cff;font-weight:600">/morning-check</span>
+            <span style="color:#8b949e;margin-left:8px">전체 자동화 상태 한눈에</span>
+          </div>
+          <div class="card" style="padding:12px;margin-bottom:8px;border-left:3px solid #bc8cff">
+            <span style="color:#bc8cff;font-weight:600">/verify</span>
+            <span style="color:#8b949e;margin-left:8px">3-agent 합의 검증</span>
+          </div>
+          <div class="card" style="padding:12px;margin-bottom:8px;border-left:3px solid #bc8cff">
+            <span style="color:#bc8cff;font-weight:600">/log cac errors</span>
+            <span style="color:#8b949e;margin-left:8px">CAC 로그에서 에러만 추출</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="code" style="font-size:13px">
+          <span class="comment"># .claude/skills/verify/SKILL.md</span><br>
+          ---<br>
+          <span class="key">name</span>: verify<br>
+          <span class="key">description</span>: 3-agent 합의 검증<br>
+          <span class="key">context</span>: <span class="str">fork</span> <span class="comment">&larr; 격리 실행</span><br>
+          <span class="key">allowed-tools</span>: Read, Glob, Grep, Bash<br>
+          ---<br><br>
+          # 실행 절차<br>
+          1. 3개 Agent를 병렬 소환<br>
+          &nbsp;&nbsp;- Agent A: 로직 검증<br>
+          &nbsp;&nbsp;- Agent B: 데이터 정합성<br>
+          &nbsp;&nbsp;- Agent C: 시스템 호환성<br>
+          2. 판정 수집 (PASS/FAIL)<br>
+          3. FAIL 시 수정 후 재검증<br>
+          4. 최대 3라운드
+        </div>
+
+        <div class="tip" style="margin-top:12px">
+          <div class="tip-label">KEY OPTIONS</div>
+          <p style="font-size:14px">
+            <code>context: fork</code> &mdash; 메인 대화 오염 방지<br>
+            <code>argument-hint</code> &mdash; /명령어 자동완성 힌트<br>
+            <code>allowed-tools</code> &mdash; 권한 물어보기 생략
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 8: AGENTS ==================== -->
+<div class="slide" id="s7">
+  <div class="content">
+    <h3>2단계 - 중급</h3>
+    <h2>&#129302; Agents &mdash; "전문가 분신 만들기"</h2>
+
+    <p style="margin-bottom:20px;text-align:center">하나의 Claude에 모든 걸 시키지 말고, <strong>역할별 전문가</strong>를 만들어라</p>
+
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:1100px">
+      <div class="card highlight2" style="text-align:center;padding:14px">
+        <div style="font-size:24px;margin-bottom:4px">&#128187;</div>
+        <h4 style="font-size:14px;color:#bc8cff">mkt-script-dev</h4>
+        <span class="tag tag-purple" style="font-size:11px">Opus</span>
+        <p style="font-size:12px;margin-top:6px;color:#8b949e">코드 개발/수정<br>acceptEdits<br>maxTurns: 30</p>
+      </div>
+      <div class="card highlight2" style="text-align:center;padding:14px">
+        <div style="font-size:24px;margin-bottom:4px">&#128200;</div>
+        <h4 style="font-size:14px;color:#bc8cff">mkt-perf-analyst</h4>
+        <span class="tag tag-purple" style="font-size:11px">Opus</span>
+        <p style="font-size:12px;margin-top:6px;color:#8b949e">데이터 분석<br>default<br>maxTurns: 20</p>
+      </div>
+      <div class="card highlight2" style="text-align:center;padding:14px">
+        <div style="font-size:24px;margin-bottom:4px">&#128176;</div>
+        <h4 style="font-size:14px;color:#bc8cff">mkt-naver-sa</h4>
+        <span class="tag tag-purple" style="font-size:11px">Opus</span>
+        <p style="font-size:12px;margin-top:6px;color:#8b949e">SA CPC 관리<br>default<br>maxTurns: 25</p>
+      </div>
+      <div class="card highlight" style="text-align:center;padding:14px">
+        <div style="font-size:24px;margin-bottom:4px">&#128196;</div>
+        <h4 style="font-size:14px;color:#58a6ff">mkt-notion-weekly</h4>
+        <span class="tag tag-blue" style="font-size:11px">Sonnet</span>
+        <p style="font-size:12px;margin-top:6px;color:#8b949e">위클리/업무 정리<br>default<br>maxTurns: 25</p>
+      </div>
+      <div class="card highlight" style="text-align:center;padding:14px">
+        <div style="font-size:24px;margin-bottom:4px">&#128269;</div>
+        <h4 style="font-size:14px;color:#58a6ff">mkt-ops-monitor</h4>
+        <span class="tag tag-blue" style="font-size:11px">Sonnet</span>
+        <p style="font-size:12px;margin-top:6px;color:#8b949e">모니터링<br>plan (읽기전용)<br>maxTurns: 15</p>
+      </div>
+    </div>
+
+    <div class="tip" style="max-width:900px;margin:20px auto 0">
+      <div class="tip-label">MODEL SELECTION TIP</div>
+      <p style="font-size:16px">
+        <span class="accent2">Opus</span> = 판단력이 필요한 작업 (코드 설계, 데이터 분석, CPC 조정)<br>
+        <span class="accent">Sonnet</span> = 패턴 반복 작업 (위클리 양식 채우기, 로그 읽기) &mdash; 빠르고 저렴
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 9: HOOKS ==================== -->
+<div class="slide" id="s8">
+  <div class="content">
+    <h3>3단계 - 고급</h3>
+    <h2>&#128737; Hooks &mdash; "자동 감시 카메라"</h2>
+
+    <p style="margin-bottom:20px;text-align:center">Claude가 특정 행동을 할 때 <strong>자동으로 실행</strong>되는 감시 스크립트</p>
+
+    <div class="three-col">
+      <div class="card warn-card">
+        <h4 style="color:#f85149">PreToolUse (실행 전)</h4>
+        <p style="font-size:15px;margin-top:8px">Claude가 도구를 쓰기 <strong>직전</strong>에 가로챔</p>
+        <div style="margin-top:12px;padding:10px;background:#0d1117;border-radius:6px">
+          <p style="font-size:13px;color:#f85149">Edit|Write &rarr; protect-files.sh</p>
+          <p style="font-size:12px;color:#8b949e;margin-top:4px">shared/config.py, .env 등 보호 파일 수정 시 <strong>차단</strong> (exit 2)</p>
+        </div>
+        <div style="margin-top:8px;padding:10px;background:#0d1117;border-radius:6px">
+          <p style="font-size:13px;color:#f85149">Bash &rarr; block-dangerous.sh</p>
+          <p style="font-size:12px;color:#8b949e;margin-top:4px">rm -rf, sudo rm 등 위험 명령 <strong>차단</strong></p>
+        </div>
+      </div>
+
+      <div class="card highlight3">
+        <h4 style="color:#7ee787">PostToolUse (실행 후)</h4>
+        <p style="font-size:15px;margin-top:8px">도구 실행이 <strong>끝난 직후</strong> 후처리</p>
+        <div style="margin-top:12px;padding:10px;background:#0d1117;border-radius:6px">
+          <p style="font-size:13px;color:#7ee787">Edit|Write &rarr; dual-update.sh</p>
+          <p style="font-size:12px;color:#8b949e;margin-top:4px">daily/*.py 수정 시 "GA 레포에도 반영하세요" <strong>리마인더</strong> 자동 주입</p>
+        </div>
+        <div style="margin-top:16px;padding:10px;background:#0d1117;border-radius:6px">
+          <p style="font-size:13px;color:#7ee787">활용 아이디어</p>
+          <p style="font-size:12px;color:#8b949e;margin-top:4px">Python 파일 수정 후 자동 포맷팅 (black/ruff)</p>
+        </div>
+      </div>
+
+      <div class="card highlight">
+        <h4 style="color:#58a6ff">Notification (알림)</h4>
+        <p style="font-size:15px;margin-top:8px">Claude가 작업 끝나고 <strong>대기 중</strong>일 때</p>
+        <div style="margin-top:12px;padding:10px;background:#0d1117;border-radius:6px">
+          <p style="font-size:13px;color:#58a6ff">macOS 알림 팝업</p>
+          <p style="font-size:12px;color:#8b949e;margin-top:4px">osascript로 데스크톱 알림 + Glass 사운드</p>
+        </div>
+        <div style="margin-top:16px;font-size:13px;color:#8b949e">
+          긴 작업 돌려놓고 다른 일 하다가 소리로 알 수 있음
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 10: RULES ==================== -->
+<div class="slide" id="s9">
+  <div class="content">
+    <h3>3단계 - 고급</h3>
+    <h2>&#128209; Rules &mdash; "상황별 자동 규칙"</h2>
+
+    <div class="two-col">
+      <div>
+        <p style="margin-bottom:16px">CLAUDE.md에 모든 규칙을 넣으면 너무 길어짐.<br>
+        <strong>특정 파일을 다룰 때만</strong> 해당 규칙이 자동 로딩되게 분리.</p>
+
+        <div class="flow" style="justify-content:flex-start">
+          <div class="flow-box" style="border-color:#f0b050"><span style="color:#f0b050">*.py 파일 열면</span></div>
+          <span class="flow-arrow">&rarr;</span>
+          <div class="flow-box">python-scripts.md 자동 로딩</div>
+        </div>
+        <div class="flow" style="justify-content:flex-start">
+          <div class="flow-box" style="border-color:#f0b050"><span style="color:#f0b050">*notion* 파일 열면</span></div>
+          <span class="flow-arrow">&rarr;</span>
+          <div class="flow-box">notion-work.md 자동 로딩</div>
+        </div>
+        <div class="flow" style="justify-content:flex-start">
+          <div class="flow-box" style="border-color:#f0b050"><span style="color:#f0b050">3_데이터/ 파일 열면</span></div>
+          <span class="flow-arrow">&rarr;</span>
+          <div class="flow-box">data-analysis.md 자동 로딩</div>
+        </div>
+
+        <div class="tip" style="margin-top:16px">
+          <div class="tip-label">WHY IT MATTERS</div>
+          <p style="font-size:15px">컨텍스트 절약. 노션 작업할 때 Python 규칙은 불필요. 필요한 규칙만 필요한 때 로딩.</p>
+        </div>
+      </div>
+
+      <div class="code" style="font-size:14px">
+        <span class="comment"># .claude/rules/python-scripts.md</span><br>
+        ---<br>
+        <span class="key">paths</span>:<br>
+        &nbsp;&nbsp;- <span class="str">"3_데이터/daily/**/*.py"</span><br>
+        ---<br><br>
+        <span class="comment"># Python 스크립트 규칙</span><br><br>
+        - SRP(단일 책임 원칙) 준수<br>
+        - shared/ 공용 모듈 재사용<br>
+        - 수정 후 반드시 테스트 실행<br>
+        - 로컬 + GA 레포 동시 업데이트<br>
+        - 미완성 코드 커밋 금지<br>
+        - briefing/ 패키지는 shared/ import 금지
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 11: REAL SCORE ==================== -->
+<div class="slide" id="s10">
+  <div class="content" style="text-align:center">
+    <h2>실제 적용 결과</h2>
+    <p style="margin-bottom:30px;color:#8b949e">트립스토어 마케팅팀 하네스 점수 변화</p>
+
+    <div style="max-width:800px;margin:0 auto">
+      <div class="score-bar">
+        <span class="score-label">CLAUDE.md</span>
+        <div class="score-track">
+          <div class="score-fill" style="width:94%;background:linear-gradient(90deg,#1f6feb,#58a6ff)">94</div>
+        </div>
+      </div>
+      <div class="score-bar">
+        <span class="score-label">Memory</span>
+        <div class="score-track">
+          <div class="score-fill" style="width:88%;background:linear-gradient(90deg,#1f6feb,#58a6ff)">88</div>
+        </div>
+      </div>
+      <div class="score-bar">
+        <span class="score-label">Agents</span>
+        <div class="score-track">
+          <div class="score-fill" style="width:90%;background:linear-gradient(90deg,#6e40c9,#bc8cff)">90</div>
+        </div>
+      </div>
+      <div class="score-bar">
+        <span class="score-label">Skills</span>
+        <div class="score-track">
+          <div class="score-fill" style="width:88%;background:linear-gradient(90deg,#6e40c9,#bc8cff)">88</div>
+        </div>
+      </div>
+      <div class="score-bar">
+        <span class="score-label" style="color:#7ee787;font-weight:600">Hooks</span>
+        <div class="score-track">
+          <div class="score-fill" style="width:75%;background:linear-gradient(90deg,#da3633,#f0b050)">
+            <span style="margin-right:30px;color:#484f58;font-size:11px">10 &rarr;</span> 75
+          </div>
+        </div>
+      </div>
+      <div class="score-bar">
+        <span class="score-label">Settings</span>
+        <div class="score-track">
+          <div class="score-fill" style="width:82%;background:linear-gradient(90deg,#da3633,#f0b050)">82</div>
+        </div>
+      </div>
+      <div class="score-bar">
+        <span class="score-label">MCP</span>
+        <div class="score-track">
+          <div class="score-fill" style="width:82%;background:linear-gradient(90deg,#238636,#7ee787)">82</div>
+        </div>
+      </div>
+      <div class="score-bar">
+        <span class="score-label">Tests</span>
+        <div class="score-track">
+          <div class="score-fill" style="width:92%;background:linear-gradient(90deg,#238636,#7ee787)">92</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:40px;justify-content:center;margin-top:30px">
+      <div style="text-align:center">
+        <div class="num" style="color:#484f58">78</div>
+        <p class="small">Before</p>
+      </div>
+      <div style="font-size:40px;color:#484f58;align-self:center">&rarr;</div>
+      <div style="text-align:center">
+        <div class="num" style="background:linear-gradient(135deg,#58a6ff,#7ee787);-webkit-background-clip:text;-webkit-text-fill-color:transparent">89</div>
+        <p class="small">After</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 12: TIPS ==================== -->
+<div class="slide" id="s11">
+  <div class="content" style="text-align:center">
+    <h2>&#127942; 초보자 꿀팁 7가지</h2>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1000px;margin:20px auto 0;text-align:left">
+      <div class="card" style="padding:16px;display:flex;align-items:flex-start;gap:12px">
+        <span class="step-num">1</span>
+        <div>
+          <h4 style="font-size:16px">CLAUDE.md부터 시작해라</h4>
+          <p style="font-size:14px;color:#8b949e">5줄이라도 좋다. "이 프로젝트는 ~이고, 테스트는 이렇게 돌려"만 적어도 효과 큼</p>
+        </div>
+      </div>
+      <div class="card" style="padding:16px;display:flex;align-items:flex-start;gap:12px">
+        <span class="step-num">2</span>
+        <div>
+          <h4 style="font-size:16px">Claude가 실수하면 "기억해"라고 해라</h4>
+          <p style="font-size:14px;color:#8b949e">"BQ CAC만 써. 기억해." &rarr; feedback 메모리에 자동 저장. 다음부터 안 틀림</p>
+        </div>
+      </div>
+      <div class="card" style="padding:16px;display:flex;align-items:flex-start;gap:12px">
+        <span class="step-num">3</span>
+        <div>
+          <h4 style="font-size:16px">deny 규칙은 Day 1부터 넣어라</h4>
+          <p style="font-size:14px;color:#8b949e">rm -rf, .env 수정 차단. 사고 한 번 나면 복구 불가. 보험이라 생각하면 됨</p>
+        </div>
+      </div>
+      <div class="card" style="padding:16px;display:flex;align-items:flex-start;gap:12px">
+        <span class="step-num">4</span>
+        <div>
+          <h4 style="font-size:16px">반복 작업 3번 하면 Skill로 만들어라</h4>
+          <p style="font-size:14px;color:#8b949e">"매일 아침 로그 확인" &rarr; /morning-check 스킬. 매번 설명할 필요 없어짐</p>
+        </div>
+      </div>
+      <div class="card" style="padding:16px;display:flex;align-items:flex-start;gap:12px">
+        <span class="step-num">5</span>
+        <div>
+          <h4 style="font-size:16px">Agent는 "역할이 다를 때" 만들어라</h4>
+          <p style="font-size:14px;color:#8b949e">코드 작성 vs 모니터링은 필요한 권한/도구가 다름. 분리하면 안전+효율</p>
+        </div>
+      </div>
+      <div class="card" style="padding:16px;display:flex;align-items:flex-start;gap:12px">
+        <span class="step-num">6</span>
+        <div>
+          <h4 style="font-size:16px">Notification Hook은 무조건 넣어라</h4>
+          <p style="font-size:14px;color:#8b949e">Claude 작업 끝나면 macOS 알림. 2줄 설정으로 체감 생산성 급상승</p>
+        </div>
+      </div>
+      <div class="card highlight" style="padding:16px;display:flex;align-items:flex-start;gap:12px">
+        <span class="step-num" style="background:#f0b050">7</span>
+        <div>
+          <h4 style="font-size:16px;color:#f0b050">한꺼번에 다 하지 마라</h4>
+          <p style="font-size:14px;color:#8b949e">CLAUDE.md &rarr; Memory &rarr; Settings &rarr; Skills &rarr; Agents &rarr; Hooks 순서로. 각 단계에서 효과를 느낀 후 다음으로</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 13: GETTING STARTED ==================== -->
+<div class="slide" id="s12">
+  <div class="content" style="text-align:center">
+    <h2>오늘 당장 시작하기</h2>
+    <p style="margin-bottom:30px;color:#8b949e">10분이면 기본 하네스 완성</p>
+
+    <div style="max-width:800px;margin:0 auto">
+      <div class="flow">
+        <div class="flow-box" style="background:#0d1b2a;border-color:#58a6ff;min-width:160px">
+          <span style="color:#58a6ff;font-weight:600">Step 1</span><br>
+          <span style="font-size:14px">CLAUDE.md 작성</span><br>
+          <span style="font-size:12px;color:#8b949e">프로젝트 소개 + 명령어</span>
+        </div>
+        <span class="flow-arrow">&rarr;</span>
+        <div class="flow-box" style="background:#0d1b2a;border-color:#58a6ff;min-width:160px">
+          <span style="color:#58a6ff;font-weight:600">Step 2</span><br>
+          <span style="font-size:14px">deny 규칙 추가</span><br>
+          <span style="font-size:12px;color:#8b949e">rm -rf, .env 차단</span>
+        </div>
+        <span class="flow-arrow">&rarr;</span>
+        <div class="flow-box" style="background:#1a1530;border-color:#bc8cff;min-width:160px">
+          <span style="color:#bc8cff;font-weight:600">Step 3</span><br>
+          <span style="font-size:14px">Notification Hook</span><br>
+          <span style="font-size:12px;color:#8b949e">완료 알림 2줄</span>
+        </div>
+        <span class="flow-arrow">&rarr;</span>
+        <div class="flow-box" style="background:#0d1f12;border-color:#7ee787;min-width:160px">
+          <span style="color:#7ee787;font-weight:600">Step 4</span><br>
+          <span style="font-size:14px">일하면서 확장</span><br>
+          <span style="font-size:12px;color:#8b949e">피드백 &rarr; 메모리 축적</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="code" style="max-width:800px;margin:30px auto 0;font-size:14px;text-align:left">
+      <span class="comment">// .claude/settings.local.json &mdash; 최소 설정</span><br>
+      {<br>
+      &nbsp;&nbsp;<span class="key">"permissions"</span>: {<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"deny"</span>: [<span class="str">"Bash(rm -rf / *)"</span>, <span class="str">"Write(*.env)"</span>, <span class="str">"Edit(*.env)"</span>]<br>
+      &nbsp;&nbsp;},<br>
+      &nbsp;&nbsp;<span class="key">"hooks"</span>: {<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"Notification"</span>: [{<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"matcher"</span>: <span class="str">""</span>,<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"hooks"</span>: [{<span class="key">"type"</span>: <span class="str">"command"</span>,<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="key">"command"</span>: <span class="str">"osascript -e 'display notification \"Done\" with title \"Claude\"'"</span>}]<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;}]<br>
+      &nbsp;&nbsp;}<br>
+      }
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SLIDE 14: CLOSING ==================== -->
+<div class="slide" id="s13">
+  <div class="title-slide">
+    <h1 style="font-size:48px">Claude Code는 도구가 아니라<br>팀원이다</h1>
+    <p class="sub" style="margin-top:24px">좋은 팀원이 되려면 <span class="accent">맥락</span>을 알아야 하고,<br>위험한 일은 <span class="warn">못하게</span> 하고,<br>반복 업무는 <span class="accent3">자동화</span>해야 한다.</p>
+    <p style="margin-top:40px;color:#484f58;font-size:16px">그게 하네스 엔지니어링이다.</p>
+
+    <div style="margin-top:50px;display:flex;gap:24px;justify-content:center;flex-wrap:wrap">
+      <div style="text-align:center">
+        <div class="num-small" style="color:#58a6ff">72줄</div>
+        <p class="small">CLAUDE.md</p>
+      </div>
+      <div style="text-align:center">
+        <div class="num-small" style="color:#bc8cff">35개</div>
+        <p class="small">Memory</p>
+      </div>
+      <div style="text-align:center">
+        <div class="num-small" style="color:#7ee787">883개</div>
+        <p class="small">Tests</p>
+      </div>
+      <div style="text-align:center">
+        <div class="num-small" style="color:#f0b050">5+6</div>
+        <p class="small">Agents+Skills</p>
+      </div>
+      <div style="text-align:center">
+        <div class="num-small" style="color:#f85149">4+10</div>
+        <p class="small">Hooks+Deny</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /slides -->
+
+<!-- Navigation -->
+<div class="nav">
+  <button onclick="prev()">&larr; Prev</button>
+  <button onclick="next()">Next &rarr;</button>
+</div>
+<div class="progress" id="progress"></div>
+<div class="page-num" id="pageNum"></div>
+
+<script>
+  let current = 0;
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+
+  function show(n) {
+    slides.forEach((s, i) => {
+      s.classList.remove('active');
+      if (i === n) s.classList.add('active');
+    });
+    document.getElementById('progress').style.width = ((n + 1) / total * 100) + '%';
+    document.getElementById('pageNum').textContent = (n + 1) + ' / ' + total;
+  }
+
+  function next() { if (current < total - 1) { current++; show(current); } }
+  function prev() { if (current > 0) { current--; show(current); } }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+  });
+
+  show(0);
+</script>
+
+</body>
+</html>
